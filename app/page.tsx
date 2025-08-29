@@ -1,103 +1,164 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+import Countdown from "./components/Countdown";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  CardFooter,
+} from "./components/ui/card";
+import { Badge } from "./components/ui/badge";
+import { Progress } from "./components/ui/progress";
+import { Separator } from "./components/ui/separator";
+
+function parseDate(str: string | undefined | null) {
+  if (!str) return null;
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const envStart = parseDate(process.env.NEXT_PUBLIC_MAINTENANCE_START);
+  const envEnd = parseDate(process.env.NEXT_PUBLIC_MAINTENANCE_END);
+  // Fallback: current time window (now -> now + 2h)
+  const fallbackStart = now;
+  const fallbackEnd = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+  const start = envStart && envEnd ? envStart : fallbackStart;
+  const end = envStart && envEnd ? envEnd : fallbackEnd;
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+  const inWindow = start && end && now >= start && now <= end;
+  const finished = end && now > end;
+
+  // progress percentage
+  let progress = 0;
+  if (start && end) {
+    const total = end.getTime() - start.getTime();
+    const elapsed = Math.min(
+      Math.max(now.getTime() - start.getTime(), 0),
+      total
+    );
+    progress = total > 0 ? (elapsed / total) * 100 : 0;
+  }
+  const displayProgress =
+    inWindow && !finished && progress < 0.1
+      ? Math.max(progress, 0.1)
+      : progress; // 避免显示 0.0% 误以为卡住
+
+  return (
+    <div className="min-h-screen maintenance-gradient flex items-center justify-center p-4 md:p-8 fade-in">
+      <Card className="w-full max-w-2xl">
+        <CardHeader>
+          <div className="flex items-start justify-between flex-wrap gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+                  {/* gear icon */}
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6c.26 0 .51-.05.74-.14A1.65 1.65 0 0 0 10.49 3.1L10.5 3a2 2 0 0 1 4 0l.01.09c.04.66.42 1.24 1 1.51.23.09.48.14.74.14.69 0 1.36-.28 1.82-.74l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c0 .26.05.51.14.74.27.58.85.96 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66.04-1.24.42-1.51 1Z" />
+                  </svg>
+                </span>
+                <span className={finished ? undefined : "shimmer-text"}>
+                  {finished ? "维护已完成" : "系统维护公告"}
+                </span>
+              </CardTitle>
+              <CardDescription>
+                {finished
+                  ? "The system has finished maintenance and is coming back online."
+                  : envStart && envEnd
+                  ? "我们正在进行计划内维护以提升系统稳定性与性能。"
+                  : "已自动进入临时维护窗口（当前时间起两小时）以进行优化。"}
+              </CardDescription>
+            </div>
+            <Badge
+              variant={finished ? "outline" : inWindow ? "default" : "outline"}
+            >
+              {finished ? "DONE" : inWindow ? "IN PROGRESS" : "SCHEDULED"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {!finished && (
+            <p className="text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+              维护期间服务暂时不可用，完成后会自动恢复访问。感谢您的理解与支持。
+            </p>
+          )}
+          {start && end ? (
+            <div className="space-y-4 text-sm">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <span className="block text-[hsl(var(--muted-foreground))] mb-1">
+                    开始时间
+                  </span>
+                  <span className="font-medium">
+                    {start.toLocaleString("zh-CN", { hour12: false })}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[hsl(var(--muted-foreground))] mb-1">
+                    结束时间
+                  </span>
+                  <span className="font-medium">
+                    {end.toLocaleString("zh-CN", { hour12: false })}
+                  </span>
+                </div>
+              </div>
+              {!envStart || !envEnd ? (
+                <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
+                  默认窗口 (当前时间 + 2h)
+                </p>
+              ) : null}
+              {inWindow && (
+                <div className="space-y-2 progress-striped">
+                  <Progress value={progress} />
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
+                    <span>进度 {displayProgress.toFixed(1)}%</span>
+                    <Countdown end={end} />
+                  </div>
+                </div>
+              )}
+              {!inWindow && !finished && <Countdown end={end} />}
+            </div>
+          ) : (
+            <p className="text-destructive text-sm">
+              未设置维护时间，请配置 NEXT_PUBLIC_MAINTENANCE_START /
+              NEXT_PUBLIC_MAINTENANCE_END。
+            </p>
+          )}
+          {finished && (
+            <p className="text-sm font-medium text-green-600 dark:text-green-400">
+              系统已恢复，感谢您的耐心等待。
+            </p>
+          )}
+          <Separator className="my-2" />
+          <div className="text-[10px] text-[hsl(var(--muted-foreground))] flex flex-wrap gap-x-2">
+            <span>© {new Date().getFullYear()} Maintenance Page</span>
+            <span>·</span>
+            <span>
+              Status:{" "}
+              {finished ? "Completed" : inWindow ? "In Progress" : "Scheduled"}
+            </span>
+          </div>
+        </CardContent>
+        <CardFooter />
+      </Card>
     </div>
   );
 }
