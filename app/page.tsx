@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Countdown from "./components/Countdown";
 import {
   Card,
@@ -28,11 +28,16 @@ export default function Home() {
   }, []);
   const envStart = parseDate(process.env.NEXT_PUBLIC_MAINTENANCE_START);
   const envEnd = parseDate(process.env.NEXT_PUBLIC_MAINTENANCE_END);
-  // Fallback: current time window (now -> now + 2h)
-  const fallbackStart = now;
-  const fallbackEnd = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-  const start = envStart && envEnd ? envStart : fallbackStart;
-  const end = envStart && envEnd ? envEnd : fallbackEnd;
+  // Capture initial mount time for fallback window so it doesn't drift.
+  const initialFallbackStartRef = useRef<Date | null>(null);
+  if (!initialFallbackStartRef.current) {
+    initialFallbackStartRef.current = new Date();
+  }
+  const fallbackStart = initialFallbackStartRef.current;
+  const fallbackEnd = new Date(fallbackStart.getTime() + 2 * 60 * 60 * 1000);
+  const useEnv = !!(envStart && envEnd);
+  const start = useEnv ? envStart! : fallbackStart;
+  const end = useEnv ? envEnd! : fallbackEnd;
 
   const inWindow = start && end && now >= start && now <= end;
   const finished = end && now > end;
@@ -82,7 +87,7 @@ export default function Home() {
               <CardDescription>
                 {finished
                   ? "The system has finished maintenance and is coming back online."
-                  : envStart && envEnd
+                  : useEnv
                   ? "我们正在进行计划内维护以提升系统稳定性与性能。"
                   : "已自动进入临时维护窗口（当前时间起两小时）以进行优化。"}
               </CardDescription>
@@ -120,7 +125,7 @@ export default function Home() {
                   </span>
                 </div>
               </div>
-              {!envStart || !envEnd ? (
+              {!useEnv ? (
                 <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                   默认窗口 (当前时间 + 2h)
                 </p>
@@ -130,11 +135,11 @@ export default function Home() {
                   <Progress value={progress} />
                   <div className="flex items-center justify-between text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                     <span>进度 {displayProgress.toFixed(1)}%</span>
-                    <Countdown end={end} />
+                    <Countdown end={end} now={now} />
                   </div>
                 </div>
               )}
-              {!inWindow && !finished && <Countdown end={end} />}
+              {!inWindow && !finished && <Countdown end={end} now={now} />}
             </div>
           ) : (
             <p className="text-destructive text-sm">

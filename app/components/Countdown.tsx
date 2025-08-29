@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 interface CountdownProps {
   end: Date | null;
+  now?: Date; // 可由父组件驱动刷新，若提供则内部不再启用定时器
 }
 
 function format(ms: number) {
@@ -21,18 +22,24 @@ function format(ms: number) {
   return `${h}:${m}:${s}`;
 }
 
-export default function Countdown({ end }: CountdownProps) {
+export default function Countdown({ end, now }: CountdownProps) {
   const [left, setLeft] = useState(() =>
     end ? end.getTime() - Date.now() : 0
   );
 
+  // 如果父组件提供 now，则直接使用该时间差；否则本组件自己计时
   useEffect(() => {
     if (!end) return;
+    if (now) {
+      // 由父组件驱动
+      setLeft(end.getTime() - now.getTime());
+      return;
+    }
     const id = setInterval(() => {
       setLeft(end.getTime() - Date.now());
     }, 1000);
     return () => clearInterval(id);
-  }, [end]);
+  }, [end, now]);
 
   if (!end) return null;
 
